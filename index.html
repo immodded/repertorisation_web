@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Repertorization</title>
+
+<style>
+body{
+    font-family:Arial,Helvetica,sans-serif;
+    margin:0;
+    background:#f3f3f3;
+}
+
+.container{
+    max-width:1200px;
+    margin:auto;
+    padding:15px;
+}
+
+h2{
+    text-align:center;
+}
+
+textarea{
+    width:100%;
+    min-height:130px;
+    padding:10px;
+    font-size:15px;
+    border-radius:8px;
+    border:1px solid #bbb;
+    box-sizing:border-box;
+}
+
+button{
+    padding:10px 18px;
+    margin:5px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    font-size:15px;
+}
+
+.add{
+    background:#2196F3;
+    color:white;
+}
+
+.clear{
+    background:#e53935;
+    color:white;
+}
+
+.remove{
+    background:#ff9800;
+    color:white;
+    padding:5px 10px;
+    font-size:13px;
+}
+
+.card{
+    background:white;
+    margin-top:15px;
+    border-radius:8px;
+    padding:12px;
+    box-shadow:0 2px 6px rgba(0,0,0,.15);
+}
+
+.rubric{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    margin:8px 0;
+    flex-wrap:wrap;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+    background:white;
+}
+
+th,td{
+    border:1px solid #ccc;
+    padding:8px;
+    text-align:center;
+}
+
+th{
+    background:#1976d2;
+    color:white;
+}
+
+@media(max-width:700px){
+
+table{
+    font-size:12px;
+}
+
+th,td{
+    padding:5px;
+}
+
+button{
+    width:100%;
+}
+
+}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+
+<h2>Mini Repertorization</h2>
+
+<textarea id="input" placeholder="Paste one rubric line here..."></textarea>
+
+<button class="add" onclick="addRubric()">Add Rubric</button>
+
+<button class="clear" onclick="clearAll()">Clear All</button>
+
+<div class="card">
+
+<h3>Selected Rubrics</h3>
+
+<div id="rubrics"></div>
+
+</div>
+
+<div class="card">
+
+<h3>Repertorization</h3>
+
+<div style="overflow:auto">
+
+<table id="resultTable">
+
+<thead>
+<tr>
+<th>Rank</th>
+<th>Remedy</th>
+<th>Rubrics</th>
+<th>Total</th>
+<th>Grades</th>
+</tr>
+</thead>
+
+<tbody></tbody>
+
+</table>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+let repertory=[];
+
+function parseRubric(line){
+
+line=line.trim();
+
+if(!line) return null;
+
+let idx=line.lastIndexOf(":");
+
+if(idx==-1) return null;
+
+let title=line.substring(0,idx).trim();
+
+let medicines=line.substring(idx+1).trim();
+
+let tokens=medicines.split(/\s+/);
+
+let meds={};
+
+tokens.forEach(tok=>{
+
+tok=tok.replace(/\.$/,"");
+
+let m=tok.match(/^([A-Za-z0-9\-]+)(?:\((\d)\))?$/);
+
+if(!m) return;
+
+let name=m[1].toUpperCase();
+
+let grade=m[2]?parseInt(m[2]):1;
+
+meds[name]=grade;
+
+});
+
+return{
+title:title,
+medicines:meds
+};
+
+}
+
+function addRubric(){
+
+let txt=document.getElementById("input").value.trim();
+
+if(!txt) return;
+
+let obj=parseRubric(txt);
+
+if(obj){
+
+repertory.push(obj);
+
+document.getElementById("input").value="";
+
+render();
+
+}
+
+}
+
+function removeRubric(i){
+
+repertory.splice(i,1);
+
+render();
+
+}
+
+function clearAll(){
+
+repertory=[];
+
+render();
+
+}
+
+function render(){
+
+let rub=document.getElementById("rubrics");
+
+rub.innerHTML="";
+
+repertory.forEach((r,i)=>{
+
+rub.innerHTML+=`
+<div class="rubric">
+<div><b>${i+1}.</b> ${r.title}</div>
+<button class="remove" onclick="removeRubric(${i})">Remove</button>
+</div>
+`;
+
+});
+
+calculate();
+
+}
+
+function calculate(){
+
+let result={};
+
+repertory.forEach((rubric,ri)=>{
+
+for(let med in rubric.medicines){
+
+if(!result[med]){
+
+result[med]={
+score:0,
+rubrics:0,
+grades:Array(repertory.length).fill("")
+};
+
+}
+
+let g=rubric.medicines[med];
+
+result[med].score+=g;
+
+result[med].rubrics++;
+
+result[med].grades[ri]=g;
+
+}
+
+});
+
+let arr=Object.entries(result);
+
+arr.sort((a,b)=>{
+
+if(b[1].rubrics!=a[1].rubrics)
+return b[1].rubrics-a[1].rubrics;
+
+if(b[1].score!=a[1].score)
+return b[1].score-a[1].score;
+
+return a[0].localeCompare(b[0]);
+
+});
+
+let tbody=document.querySelector("#resultTable tbody");
+
+tbody.innerHTML="";
+
+arr.forEach((e,index)=>{
+
+tbody.innerHTML+=`
+<tr>
+<td>${index+1}</td>
+<td><b>${e[0]}</b></td>
+<td>${e[1].rubrics}</td>
+<td>${e[1].score}</td>
+<td>${e[1].grades.join(" | ")}</td>
+</tr>
+`;
+
+});
+
+}
+
+</script>
+
+</body>
+</html>
